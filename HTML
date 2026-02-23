@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Movie Genre Classifier</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0"></script>
+    <style>
+        body {
+            font-family: Arial;
+            padding: 30px;
+            background-color: #f4f4f4;
+        }
+        textarea {
+            width: 100%;
+            height: 120px;
+            padding: 10px;
+        }
+        button {
+            padding: 10px 20px;
+            margin-top: 10px;
+            font-size: 16px;
+        }
+        #result {
+            margin-top: 20px;
+            font-size: 18px;
+            font-weight: bold;
+            color: darkblue;
+        }
+    </style>
+</head>
+<body>
+
+<h2>🎬 Movie Genre Classification</h2>
+
+<p>Enter a movie plot summary:</p>
+<textarea id="plotInput"></textarea><br>
+<button onclick="predictGenre()">Predict Genre</button>
+
+<div id="result"></div>
+
+<script>
+
+// Sample training dataset
+const data = [
+    { plot: "A spaceship travels through space to fight alien forces", genre: "Sci-Fi" },
+    { plot: "A love story between two college students", genre: "Romance" },
+    { plot: "A detective solves a mysterious murder case", genre: "Crime" },
+    { plot: "A haunted house terrifies a family", genre: "Horror" },
+    { plot: "A superhero saves the world from villains", genre: "Action" },
+    { plot: "Friends go on a funny adventure trip", genre: "Comedy" },
+];
+
+// Extract genres
+const genres = [...new Set(data.map(d => d.genre))];
+
+// Text preprocessing
+function preprocess(text) {
+    return text.toLowerCase().replace(/[^a-z\s]/g, "");
+}
+
+// Build vocabulary
+let vocabulary = new Set();
+data.forEach(item => {
+    preprocess(item.plot).split(" ").forEach(word => vocabulary.add(word));
+});
+vocabulary = Array.from(vocabulary);
+
+// Convert text to vector
+function textToVector(text) {
+    const words = preprocess(text).split(" ");
+    return vocabulary.map(word => words.includes(word) ? 1 : 0);
+}
+
+// Prepare training tensors
+const xs = tf.tensor2d(data.map(d => textToVector(d.plot)));
+const ys = tf.tensor2d(data.map(d => {
+    const arr = new Array(genres.length).fill(0);
+    arr[genres.indexOf(d.genre)] = 1;
+    return arr;
+}));
+
+// Build model
+const model = tf.sequential();
+model.add(tf.layers.dense({ inputShape: [vocabulary.length], units: 16, activation: "relu" }));
+model.add(tf.layers.dense({ units: genres.length, activation: "softmax" }));
+
+model.compile({
+    optimizer: "adam",
+    loss: "categoricalCrossentropy",
+    metrics: ["accuracy"]
+});
+
+// Train model
+async function trainModel() {
+    await model.fit(xs, ys, {
+        epochs: 200,
+        verbose: 0
+    });
+    console.log("Model trained!");
+}
+
+trainModel();
+
+// Prediction function
+async function predictGenre() {
+    const input = document.getElementById("plotInput").value;
+    const vector = tf.tensor2d([textToVector(input)]);
+    const prediction = model.predict(vector);
+    const index = prediction.argMax(1).dataSync()[0];
+    document.getElementById("result").innerText = 
+        "Predicted Genre: " + genres[index];
+}
+
+</script>
+
+</body>
+</html>
